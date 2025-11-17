@@ -1,0 +1,1062 @@
+{% comment %}
+  Renders a product media gallery. Should be used with 'media-gallery.js'
+  Also see 'product-media-modal'
+
+  Accepts:
+  - product: {Object} Product liquid object
+  - variant_images: {Array} Product images associated with a variant
+  - is_duplicate: {Boolean} Prevents rendering uneeded elements and duplicate ids for subsequent instances
+
+  Usage:
+  {% render 'product-media-gallery', is_duplicate: true %}
+{% endcomment %}
+
+{%- liquid
+  if section.settings.hide_variants and variant_images.size == product.media.size
+    assign single_media_visible = true
+  endif
+
+  assign media_count = product.media.size
+  if section.settings.hide_variants and media_count > 1 and variant_images.size > 0
+    assign media_count = media_count | minus: variant_images.size | plus: 1
+  endif
+
+  if media_count == 1 or single_media_visible
+    assign single_media_visible_mobile = true
+  endif
+
+  if media_count == 0 or single_media_visible_mobile or section.settings.mobile_thumbnails == 'show' or section.settings.mobile_thumbnails == 'columns' and media_count < 3
+    assign hide_mobile_slider = true
+  endif
+
+  if section.settings.media_size == 'large'
+    assign media_width = 0.65
+  elsif section.settings.media_size == 'medium'
+    assign media_width = 0.55
+  elsif section.settings.media_size == 'small'
+    assign media_width = 0.45
+  endif
+
+  assign id_append = ''
+  if is_duplicate
+    assign id_append = '-duplicate'
+  endif
+-%}
+
+<media-gallery
+  id="MediaGallery-{{ section.id }}{{ id_append }}"
+  data-section="{{ section.id }}"
+  role="region"
+  aria-label="{{ 'products.product.media.gallery_viewer' | t }}"
+  data-desktop-layout="{{ section.settings.gallery_layout }}"
+>
+  <div id="GalleryStatus-{{ section.id }}" class="visually-hidden" role="status"></div>
+  <slider-component id="GalleryViewer-{{ section.id }}{{ id_append }}" class="slider-mobile-gutter">
+    {%- unless is_duplicate -%}
+      <a class="skip-to-content-link button visually-hidden quick-add-hidden" href="#ProductInfo-{{ section.id }}">
+        {{ 'accessibility.skip_to_product_info' | t }}
+      </a>
+    {%- endunless -%}
+    <ul
+      id="Slider-Gallery-{{ section.id }}{{ id_append }}"
+      class="product__media-list contains-media grid grid--peek list-unstyled slider slider--mobile{% if section.settings.gallery_layout == 'thumbnail' or section.settings.gallery_layout == 'thumbnail_slider'%} gallery-slider--desktop{% endif %}{% if section.settings.mobile_spacing == false %} slider--mobile-no-spacing{% endif %}{% if section.settings.mobile_preview_media == false %} slider--mobile-no-preview{% endif %}"
+      role="list"
+    >
+      {%- if product.selected_or_first_available_variant.featured_media != null and section.settings.display_variant_image_first -%}
+        {%- assign featured_media = product.selected_or_first_available_variant.featured_media -%}
+        <li
+          id="Slide-{{ section.id }}-{{ featured_media.id }}{{ id_append }}"
+          class="product__media-item grid__item slider__slide is-active{% if single_media_visible %} product__media-item--single{% endif %}{% if featured_media.media_type != 'image' %} product__media-item--full{% endif %}{% if section.settings.hide_variants and variant_images contains featured_media.src %} product__media-item--variant{% endif %}"
+          data-media-id="{{ section.id }}-{{ featured_media.id }}"
+        >
+          {%- assign media_position = 1 -%}
+          {%
+            render 'product-thumbnail',
+            media: featured_media,
+            media_count: media_count,
+            position: media_position,
+            desktop_layout: section.settings.gallery_layout,
+            mobile_layout: section.settings.mobile_thumbnails,
+            loop: section.settings.enable_video_looping,
+            modal_id: section.id,
+            xr_button: true,
+            media_width: media_width,
+            media_fit: section.settings.media_fit,
+            constrain_to_viewport: section.settings.constrain_to_viewport,
+            lazy_load: false,
+            section
+          %}
+        </li>
+      {%- endif -%}
+      {%- for media in product.media -%}
+        {%- if media.id != product.selected_or_first_available_variant.featured_media.id or section.settings.display_variant_image_first == false -%}
+          <li
+            id="Slide-{{ section.id }}-{{ media.id }}{{ id_append }}"
+            class="product__media-item grid__item slider__slide{% if single_media_visible %} product__media-item--single{% endif %}{% if product.selected_or_first_available_variant.featured_media == null and forloop.index == 1 %} is-active{% endif %}{% if media.media_type != 'image' %} product__media-item--full{% endif %}{% if section.settings.hide_variants and variant_images contains media.src %} product__media-item--variant{% endif %}"
+            data-media-id="{{ section.id }}-{{ media.id }}"
+          >
+            {%- liquid
+              assign media_position = media_position | default: 0 | plus: 1
+              assign lazy_load = false
+              if media_position > 1
+                assign lazy_load = true
+              endif
+            -%}
+            {%
+              render 'product-thumbnail',
+              media: media,
+              media_count: media_count,
+              position: media_position,
+              desktop_layout: section.settings.gallery_layout,
+              mobile_layout: section.settings.mobile_thumbnails,
+              loop: section.settings.enable_video_looping,
+              modal_id: section.id,
+              xr_button: true,
+              media_width: media_width,
+              media_fit: section.settings.media_fit,
+              constrain_to_viewport: section.settings.constrain_to_viewport,
+              lazy_load: lazy_load,
+              section
+            %}
+          </li>
+        {%- endif -%}
+      {%- endfor -%}
+    </ul>
+    {%- unless is_duplicate -%}
+      <div class="slider-buttons no-js-hidden quick-add-hidden{% if hide_mobile_slider %} small-hide{% endif %}{% if section.settings.mobile_pagination == 'dots_overlay' %} slider-buttons--overlay{% endif %}{% if section.settings.mobile_pagination != 'numeric' %} slider-buttons--dots color-{{ section.settings.dots_color_scheme }}{% endif %}">
+        <button
+          type="button"
+          class="slider-button slider-button--prev{% if section.settings.mobile_pagination != 'numeric' and section.settings.hide_arrows %} arrows--hide{% endif %}"
+          name="previous"
+          aria-label="{{ 'general.slider.previous_slide' | t }}"
+        >
+          {% render 'icon-caret' %}
+        </button>
+        {% if section.settings.mobile_pagination == 'numeric' %}
+          <div class="slider-counter caption">
+            <span class="slider-counter--current">1</span>
+            <span aria-hidden="true"> / </span>
+            <span class="visually-hidden">{{ 'general.slider.of' | t }}</span>
+            <span class="slider-counter--total">{{ media_count }}</span>
+          </div>
+        {% else %}
+          {% for i in (1..media_count) %}
+            <button
+              class="slider-counter__link slider-counter__link--dots link"
+              aria-label="{{ 'sections.slideshow.load_slide' | t }} 1 {{ 'general.slider.of' | t }} 3"
+              aria-controls="Slider-{{ section.id }}"
+            >
+              <span class="dot"></span>
+            </button>
+          {% endfor %}
+        {% endif %}
+        <button
+          type="button"
+          class="slider-button slider-button--next{% if section.settings.mobile_pagination != 'numeric' and section.settings.hide_arrows %} arrows--hide{% endif %}"
+          name="next"
+          aria-label="{{ 'general.slider.next_slide' | t }}"
+        >
+          {% render 'icon-caret' %}
+        </button>
+      </div>
+    {%- endunless -%}
+  </slider-component>
+  {%- if first_3d_model -%}
+    <button
+      class="button button--full-width product__xr-button"
+      type="button"
+      aria-label="{{ 'products.product.xr_button_label' | t }}"
+      data-shopify-xr
+      data-shopify-model3d-id="{{ first_3d_model.id }}"
+      data-shopify-title="{{ product.title | escape }}"
+      data-shopify-xr-hidden
+    >
+      {% render 'icon-3d-model' %}
+      {{ 'products.product.xr_button' | t }}
+    </button>
+  {%- endif -%}
+  {%- if media_count > 1
+    and section.settings.gallery_layout contains 'thumbnail'
+    or section.settings.mobile_thumbnails == 'show'
+  -%}
+    <slider-component
+      id="GalleryThumbnails-{{ section.id }}{{ id_append }}"
+      class="thumbnail-slider slider-mobile-gutter quick-add-hidden{% unless section.settings.gallery_layout contains 'thumbnail' %} medium-hide large-up-hide{% endunless %}{% if section.settings.mobile_thumbnails != 'show' %} small-hide{% endif %}{% if media_count <= 3 %} thumbnail-slider--no-slide{% endif %}"
+    >
+      <button
+        type="button"
+        class="slider-button slider-button--prev{% if media_count <= 3 %} small-hide{% endif %}{% if media_count <= 4 %} medium-hide large-up-hide{% endif %}"
+        name="previous"
+        aria-label="{{ 'general.slider.previous_slide' | t }}"
+        aria-controls="GalleryThumbnails-{{ section.id }}"
+        data-step="3"
+      >
+        {% render 'icon-caret' %}
+      </button>
+      <ul
+        id="Slider-Thumbnails-{{ section.id }}{{ id_append }}"
+        class="thumbnail-list list-unstyled slider slider--mobile{% if section.settings.gallery_layout == 'thumbnail_slider' %} slider--tablet-up{% endif %}"
+      >
+        {%- capture sizes -%}
+          (min-width: {{ settings.page_width }}px) calc(({{ settings.page_width | minus: 100 | times: media_width | round }} - 4rem) / 4),
+          (min-width: 990px) calc(({{ media_width | times: 100 }}vw - 4rem) / 4),
+          (min-width: 750px) calc((100vw - 15rem) / 8),
+          calc((100vw - 8rem) / 3)
+        {%- endcapture -%}
+
+        {%- if featured_media != null and section.settings.display_variant_image_first -%}
+          {%- liquid
+            capture media_index
+              if featured_media.media_type == 'model'
+                increment model_index
+              elsif featured_media.media_type == 'video' or featured_media.media_type == 'external_video'
+                increment video_index
+              elsif featured_media.media_type == 'image'
+                increment image_index
+              endif
+            endcapture
+            assign media_index = media_index | plus: 1
+          -%}
+          <li
+            id="Slide-Thumbnails-{{ section.id }}-0{{ id_append }}"
+            class="thumbnail-list__item slider__slide{% if section.settings.hide_variants and variant_images contains featured_media.src %} thumbnail-list_item--variant{% endif %}"
+            data-target="{{ section.id }}-{{ featured_media.id }}"
+            data-media-position="{{ media_index }}"
+          >
+            {%- capture thumbnail_id -%}
+              Thumbnail-{{ section.id }}-0{{ id_append }}
+            {%- endcapture -%}
+            <button
+              class="thumbnail global-media-settings global-media-settings--no-shadow"
+              aria-label="{%- if featured_media.media_type == 'image' -%}{{ 'products.product.media.load_image' | t: index: media_index }}{%- elsif featured_media.media_type == 'model' -%}{{ 'products.product.media.load_model' | t: index: media_index }}{%- elsif featured_media.media_type == 'video' or featured_media.media_type == 'external_video' -%}{{ 'products.product.media.load_video' | t: index: media_index }}{%- endif -%}"
+              aria-current="true"
+              aria-controls="GalleryViewer-{{ section.id }}{{ id_append }}"
+              aria-describedby="{{ thumbnail_id }}"
+            >
+              {{
+                featured_media.preview_image
+                | image_url: width: 416
+                | image_tag:
+                  loading: 'lazy',
+                  sizes: sizes,
+                  widths: '54, 74, 104, 162, 208, 324, 416',
+                  id: thumbnail_id,
+                  alt: featured_media.alt
+                | escape
+              }}
+            </button>
+          </li>
+        {%- endif -%}
+        {%- for media in product.media -%}
+          {%- if media.id != product.selected_or_first_available_variant.featured_media.id or section.settings.display_variant_image_first == false -%}
+            {%- liquid
+              capture media_index
+                if media.media_type == 'model'
+                  increment model_index
+                elsif media.media_type == 'video' or media.media_type == 'external_video'
+                  increment video_index
+                elsif media.media_type == 'image'
+                  increment image_index
+                endif
+              endcapture
+              assign media_index = media_index | plus: 1
+            -%}
+            <li
+              id="Slide-Thumbnails-{{ section.id }}-{{ forloop.index }}{{ id_append }}"
+              class="thumbnail-list__item slider__slide{% if section.settings.hide_variants and variant_images contains media.src %} thumbnail-list_item--variant{% endif %}"
+              data-target="{{ section.id }}-{{ media.id }}"
+              data-media-position="{{ media_index }}"
+            >
+              {%- if media.media_type == 'model' -%}
+                <span class="thumbnail__badge" aria-hidden="true">
+                  {%- render 'icon-3d-model' -%}
+                </span>
+              {%- elsif media.media_type == 'video' or media.media_type == 'external_video' -%}
+                <span class="thumbnail__badge" aria-hidden="true">
+                  {%- render 'icon-play' -%}
+                </span>
+              {%- endif -%}
+              {%- capture thumbnail_id -%}
+                Thumbnail-{{ section.id }}-{{ forloop.index }}{{ id_append }}
+              {%- endcapture -%}
+              {% liquid
+                assign is_current = false
+                if featured_media
+                  if section.settings.display_variant_image_first and media == product.selected_or_first_available_variant.featured_media
+                    assign is_current = true
+                  endif
+                else
+                  if forloop.index == 1
+                    assign is_current = true
+                  endif
+                endif
+              %}
+              <button
+                class="thumbnail global-media-settings global-media-settings--no-shadow"
+                aria-label="{%- if media.media_type == 'image' -%}{{ 'products.product.media.load_image' | t: index: media_index }}{%- elsif media.media_type == 'model' -%}{{ 'products.product.media.load_model' | t: index: media_index }}{%- elsif media.media_type == 'video' or media.media_type == 'external_video' -%}{{ 'products.product.media.load_video' | t: index: media_index }}{%- endif -%}"
+                {% if is_current %}
+                  aria-current="true"
+                {% endif %}
+                aria-controls="GalleryViewer-{{ section.id }}{{ id_append }}"
+                aria-describedby="{{ thumbnail_id }}"
+              >
+                {{
+                  media.preview_image
+                  | image_url: width: 416
+                  | image_tag:
+                    loading: 'lazy',
+                    sizes: sizes,
+                    widths: '54, 74, 104, 162, 208, 324, 416',
+                    id: thumbnail_id,
+                    alt: media.alt
+                  | escape
+                }}
+              </button>
+            </li>
+          {%- endif -%}
+        {%- endfor -%}
+      </ul>
+      <button
+        type="button"
+        class="slider-button slider-button--next{% if media_count <= 3 %} small-hide{% endif %}{% if media_count <= 4 %} medium-hide large-up-hide{% endif %}"
+        name="next"
+        aria-label="{{ 'general.slider.next_slide' | t }}"
+        aria-controls="GalleryThumbnails-{{ section.id }}"
+        data-step="3"
+      >
+        {% render 'icon-caret' %}
+      </button>
+    </slider-component>
+  {%- endif -%}
+</media-gallery>
+
+
+<style>
+  /* Product Gallery - Thumbnails on Left Side with Arrows on Images */
+
+/* Main gallery container - flexbox layout */
+.template-suffix--new  media-gallery {
+  display: flex;
+  flex-direction: row-reverse;
+  gap: 1rem;
+  align-items: flex-start;
+}
+
+/* Main image slider on right with arrows */
+.template-suffix--new  media-gallery > slider-component {
+  flex: 1;
+  max-width: calc(100% - 80px);
+  position: relative;
+}
+
+/* Main slider arrows - position on images */
+.template-suffix--new media-gallery > slider-component .slider-buttons {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  right: 0;
+  transform: translateY(-50%);
+  display: flex;
+  justify-content: space-between;
+  padding: 0 1rem;
+  pointer-events: none;
+  z-index: 10;
+}
+
+/* Arrow buttons styling */
+.template-suffix--new media-gallery > slider-component .slider-button {
+  pointer-events: all;
+  background: rgba(255, 255, 255, 0.9);
+  border: none;
+  border-radius: 50%;
+  width: 40px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+  transition: all 0.3s ease;
+}
+
+.template-suffix--new media-gallery > slider-component .slider-button:hover {
+  background: rgba(255, 255, 255, 1);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+}
+
+/* Hide dots/counter on main slider */
+.template-suffix--new media-gallery > slider-component .slider-counter {
+  display: none;
+}
+
+.template-suffix--new media-gallery > slider-component .slider-counter__link--dots {
+  display: none;
+}
+
+/* Thumbnail slider on left */
+.template-suffix--new #GalleryThumbnails-{{ section.id }} {
+  flex: 0 0 70px;
+  max-width: 70px;
+  position: relative;
+  overflow: hidden;
+}
+
+/* Thumbnail list - vertical layout with height limit */
+.template-suffix--new #GalleryThumbnails-{{ section.id }} .thumbnail-list {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 0.5rem;
+  transition: transform 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+  will-change: transform;
+}
+
+/* Show only 5 thumbnails at a time */
+.template-suffix--new #GalleryThumbnails-{{ section.id }} {
+  max-height: calc((102px * 5) + (0.5rem * 4));
+  overflow: hidden;
+}
+
+/* Individual thumbnail items */
+.template-suffix--new .thumbnail-list__item {
+  width: 100% !important;
+  min-height: 82px;
+  margin: 0 !important;
+  flex-shrink: 0;
+}
+
+/* Thumbnail buttons */
+.template-suffix--new .thumbnail-list__item button {
+  width: 100%;
+  height: 82px;
+  object-fit: cover;
+}
+
+/* Thumbnail navigation buttons - vertical position */
+.template-suffix--new #GalleryThumbnails-{{ section.id }} .slider-button--prev {
+  position: absolute;
+  top: -35px;
+  left: 50%;
+  transform: translateX(-50%) rotate(-90deg);
+  background: rgba(255, 255, 255, 0.9);
+  border: 1px solid #ddd;
+  border-radius: 50%;
+  width: 30px;
+  height: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  z-index: 5;
+}
+
+.template-suffix--new #GalleryThumbnails-{{ section.id }} .slider-button--next {
+  position: absolute;
+  bottom: -35px;
+  left: 50%;
+  transform: translateX(-50%) rotate(-90deg);
+  background: rgba(255, 255, 255, 0.9);
+  border: 1px solid #ddd;
+  border-radius: 50%;
+  width: 30px;
+  height: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  z-index: 5;
+}
+
+.template-suffix--new #GalleryThumbnails-{{ section.id }} .slider-button:hover {
+  background: rgba(255, 255, 255, 1);
+  border-color: #999;
+}
+
+/* Active thumbnail highlight */
+.template-suffix--new .thumbnail-list__item button[aria-current="true"] {
+  {% comment %} border: 2px solid #000; {% endcomment %}
+  opacity: 1;
+}
+.template-suffix--new .thumbnail[aria-current] {
+    box-shadow: none!important;
+}
+
+.template-suffix--new .thumbnail-list__item button {
+  opacity: 0.6;
+  transition: opacity 0.2s ease;
+}
+
+.template-suffix--new .thumbnail-list__item button:hover {
+  opacity: 1;
+}
+.template-suffix--new .thumbnail-list__item button {
+    border-radius: 0!important;
+}
+.template-suffix--new img.image-magnify-none {
+    border-radius: 0;
+}
+/* Mobile - keep thumbnails at bottom */
+
+
+/* Tablet and Desktop - thumbnails on left */
+
+  /* Show thumbnail slider on desktop */
+  .template-suffix--new #GalleryThumbnails-{{ section.id }} {
+    display: block !important;
+  }
+  
+  /* Adjust main slider width */
+  .template-suffix--new #Slider-Gallery-{{ section.id }} {
+    max-width: 100%;
+  }
+  
+  /* Ensure arrows are visible on images */
+  .template-suffix--new media-gallery > slider-component .slider-buttons {
+    display: flex !important;
+  }
+
+
+/* Smooth scrolling for thumbnail navigation */
+.template-suffix--new #Slider-Thumbnails-{{ section.id }} {
+  scroll-behavior: smooth;
+}
+
+@media screen and (max-width: 767px) {
+  .template-suffix--new media-gallery {
+    flex-direction: column !important;
+    gap: 0;
+  }
+  
+  .template-suffix--new media-gallery > slider-component {
+    max-width: 100% !important;
+    width: 100%;
+  }
+  
+  .template-suffix--new #Slider-Gallery-{{ section.id }} {
+    max-width: 100% !important;
+    overflow: hidden !important; /* Important for mobile */
+  }
+  
+  .template-suffix--new media-gallery > slider-component .slider-buttons {
+    position: absolute !important;
+    top: 50% !important;
+    left: 0 !important;
+    right: 0 !important;
+    transform: translateY(-50%) !important;
+    padding: 0 1rem !important;
+    margin-top: 0 !important;
+    display: flex !important;
+    justify-content: space-between !important;
+  }
+  
+  .template-suffix--new media-gallery > slider-component .slider-button {
+    width: 32px !important;
+    height: 32px !important;
+  }
+  
+  .template-suffix--new #GalleryThumbnails-{{ section.id }} {
+    flex: 0 0 auto !important;
+    max-width: 100% !important;
+    width: 100% !important;
+    max-height: none !important;
+    margin-top: 0.75rem !important;
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    display: block !important;
+  }
+  
+  .template-suffix--new #GalleryThumbnails-{{ section.id }}::-webkit-scrollbar {
+    display: none;
+  }
+  
+  .template-suffix--new #GalleryThumbnails-{{ section.id }} .thumbnail-list {
+    display: flex !important;
+    flex-direction: row !important;
+    gap: 0.5rem !important;
+    padding: 0 !important;
+    transform: none !important;
+  }
+  
+  .template-suffix--new .thumbnail-list__item {
+    width: 60px !important;
+    min-width: 60px !important;
+    min-height: 60px !important;
+    height: 60px !important;
+    flex-shrink: 0 !important;
+    margin: 0 !important;
+  }
+  
+  .template-suffix--new .thumbnail-list__item button {
+    width: 60px !important;
+    height: 60px !important;
+  }
+  
+  .template-suffix--new .thumbnail-list__item button img {
+    width: 100% !important;
+    height: 100% !important;
+    object-fit: cover !important;
+  }
+  
+  .template-suffix--new #GalleryThumbnails-{{ section.id }} .slider-button--prev,
+  .template-suffix--new #GalleryThumbnails-{{ section.id }} .slider-button--next {
+    display: none !important;
+  }
+  
+  .template-suffix--new .product__media.media.media--transparent img.image-magnify-none {
+    height: 373px !important;
+    object-fit: cover !important;
+  }
+  
+  .template-suffix--new ul.product__media-list {
+    max-width: 100% !important;
+    height: 378px;
+  }
+  .template-suffix--new .product__media-wrapper slider-component:not(.thumbnail-slider--no-slide) {
+    margin-left: 0rem!important;
+    margin-right: -1.5rem;
+}
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+  /* Product Gallery - Thumbnails on Left Side with Arrows on Images */
+
+/* Main gallery container - flexbox layout */
+.template-suffix--new-two  media-gallery {
+  display: flex;
+  flex-direction: row-reverse;
+  gap: 1rem;
+  align-items: flex-start;
+}
+
+/* Main image slider on right with arrows */
+.template-suffix--new-two  media-gallery > slider-component {
+  flex: 1;
+  max-width: calc(100% - 80px);
+  position: relative;
+}
+
+/* Main slider arrows - position on images */
+.template-suffix--new-two media-gallery > slider-component .slider-buttons {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  right: 0;
+  transform: translateY(-50%);
+  display: flex;
+  justify-content: space-between;
+  padding: 0 1rem;
+  pointer-events: none;
+  z-index: 10;
+}
+
+/* Arrow buttons styling */
+.template-suffix--new-two media-gallery > slider-component .slider-button {
+  pointer-events: all;
+  background: rgba(255, 255, 255, 0.9);
+  border: none;
+  border-radius: 50%;
+  width: 40px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+  transition: all 0.3s ease;
+}
+
+.template-suffix--new-two media-gallery > slider-component .slider-button:hover {
+  background: rgba(255, 255, 255, 1);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+}
+
+/* Hide dots/counter on main slider */
+.template-suffix--new-two media-gallery > slider-component .slider-counter {
+  display: none;
+}
+
+.template-suffix--new-two media-gallery > slider-component .slider-counter__link--dots {
+  display: none;
+}
+
+/* Thumbnail slider on left */
+.template-suffix--new-two #GalleryThumbnails-{{ section.id }} {
+  flex: 0 0 70px;
+  max-width: 70px;
+  position: relative;
+  overflow: hidden;
+}
+
+/* Thumbnail list - vertical layout with height limit */
+.template-suffix--new-two #GalleryThumbnails-{{ section.id }} .thumbnail-list {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 0.5rem;
+  transition: transform 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+  will-change: transform;
+}
+
+/* Show only 5 thumbnails at a time */
+.template-suffix--new-two #GalleryThumbnails-{{ section.id }} {
+  max-height: calc((102px * 5) + (0.5rem * 4));
+  overflow: hidden;
+}
+
+/* Individual thumbnail items */
+.template-suffix--new-two .thumbnail-list__item {
+  width: 100% !important;
+  min-height: 82px;
+  margin: 0 !important;
+  flex-shrink: 0;
+}
+
+/* Thumbnail buttons */
+.template-suffix--new-two .thumbnail-list__item button {
+  width: 100%;
+  height: 82px;
+  object-fit: cover;
+}
+
+/* Thumbnail navigation buttons - vertical position */
+.template-suffix--new-two #GalleryThumbnails-{{ section.id }} .slider-button--prev {
+  position: absolute;
+  top: -35px;
+  left: 50%;
+  transform: translateX(-50%) rotate(-90deg);
+  background: rgba(255, 255, 255, 0.9);
+  border: 1px solid #ddd;
+  border-radius: 50%;
+  width: 30px;
+  height: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  z-index: 5;
+}
+
+.template-suffix--new-two #GalleryThumbnails-{{ section.id }} .slider-button--next {
+  position: absolute;
+  bottom: -35px;
+  left: 50%;
+  transform: translateX(-50%) rotate(-90deg);
+  background: rgba(255, 255, 255, 0.9);
+  border: 1px solid #ddd;
+  border-radius: 50%;
+  width: 30px;
+  height: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  z-index: 5;
+}
+
+.template-suffix--new-two #GalleryThumbnails-{{ section.id }} .slider-button:hover {
+  background: rgba(255, 255, 255, 1);
+  border-color: #999;
+}
+
+/* Active thumbnail highlight */
+.template-suffix--new-two .thumbnail-list__item button[aria-current="true"] {
+  {% comment %} border: 2px solid #000; {% endcomment %}
+  opacity: 1;
+}
+.template-suffix--new-two .thumbnail[aria-current] {
+    box-shadow: none!important;
+}
+
+.template-suffix--new-two .thumbnail-list__item button {
+  opacity: 0.6;
+  transition: opacity 0.2s ease;
+}
+
+.template-suffix--new-two .thumbnail-list__item button:hover {
+  opacity: 1;
+}
+.template-suffix--new-two .thumbnail-list__item button {
+    border-radius: 0!important;
+}
+.template-suffix--new-two img.image-magnify-none {
+    border-radius: 0;
+}
+/* Mobile - keep thumbnails at bottom */
+
+
+/* Tablet and Desktop - thumbnails on left */
+
+  /* Show thumbnail slider on desktop */
+  .template-suffix--new-two #GalleryThumbnails-{{ section.id }} {
+    display: block !important;
+  }
+  
+  /* Adjust main slider width */
+  .template-suffix--new-two #Slider-Gallery-{{ section.id }} {
+    max-width: 100%;
+  }
+  
+  /* Ensure arrows are visible on images */
+  .template-suffix--new-two media-gallery > slider-component .slider-buttons {
+    display: flex !important;
+  }
+
+
+/* Smooth scrolling for thumbnail navigation */
+.template-suffix--new-two #Slider-Thumbnails-{{ section.id }} {
+  scroll-behavior: smooth;
+}
+
+@media screen and (max-width: 767px) {
+  .template-suffix--new-two media-gallery {
+    flex-direction: column !important;
+    gap: 0;
+  }
+  
+  .template-suffix--new-two media-gallery > slider-component {
+    max-width: 100% !important;
+    width: 100%;
+  }
+  
+  .template-suffix--new-two #Slider-Gallery-{{ section.id }} {
+    max-width: 100% !important;
+    overflow: hidden !important; /* Important for mobile */
+  }
+  
+  .template-suffix--new-two media-gallery > slider-component .slider-buttons {
+    position: absolute !important;
+    top: 50% !important;
+    left: 0 !important;
+    right: 0 !important;
+    transform: translateY(-50%) !important;
+    padding: 0 1rem !important;
+    margin-top: 0 !important;
+    display: flex !important;
+    justify-content: space-between !important;
+  }
+  
+  .template-suffix--new-two media-gallery > slider-component .slider-button {
+    width: 32px !important;
+    height: 32px !important;
+  }
+  
+  .template-suffix--new-two #GalleryThumbnails-{{ section.id }} {
+    flex: 0 0 auto !important;
+    max-width: 100% !important;
+    width: 100% !important;
+    max-height: none !important;
+    margin-top: 0.75rem !important;
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    display: block !important;
+  }
+  
+  .template-suffix--new-two #GalleryThumbnails-{{ section.id }}::-webkit-scrollbar {
+    display: none;
+  }
+  
+  .template-suffix--new-two #GalleryThumbnails-{{ section.id }} .thumbnail-list {
+    display: flex !important;
+    flex-direction: row !important;
+    gap: 0.5rem !important;
+    padding: 0 !important;
+    transform: none !important;
+  }
+  
+  .template-suffix--new-two .thumbnail-list__item {
+    width: 60px !important;
+    min-width: 60px !important;
+    min-height: 60px !important;
+    height: 60px !important;
+    flex-shrink: 0 !important;
+    margin: 0 !important;
+  }
+  
+  .template-suffix--new-two .thumbnail-list__item button {
+    width: 60px !important;
+    height: 60px !important;
+  }
+  
+  .template-suffix--new-two .thumbnail-list__item button img {
+    width: 100% !important;
+    height: 100% !important;
+    object-fit: cover !important;
+  }
+  
+  .template-suffix--new-two #GalleryThumbnails-{{ section.id }} .slider-button--prev,
+  .template-suffix--new-two #GalleryThumbnails-{{ section.id }} .slider-button--next {
+    display: none !important;
+  }
+  
+  .template-suffix--new-two .product__media.media.media--transparent img.image-magnify-none {
+    height: 373px !important;
+    object-fit: cover !important;
+  }
+  
+  .template-suffix--new-two ul.product__media-list {
+    max-width: 100% !important;
+    height: 378px;
+  }
+  .template-suffix--new-two .product__media-wrapper slider-component:not(.thumbnail-slider--no-slide) {
+    margin-left: 0rem!important;
+    margin-right: -1.5rem;
+}
+}
+</style>
+
+<script>
+// Sync main image slider arrows with thumbnail slider
+document.addEventListener('DOMContentLoaded', function() {
+  
+  // Get all necessary elements
+  const mediaGallery = document.querySelector('media-gallery');
+  if (!mediaGallery) return;
+  
+  const mainSlider = mediaGallery.querySelector('.product__media-list');
+  const thumbnailSlider = document.querySelector('[id*="Slider-Thumbnails"]');
+  const mainPrevButton = mediaGallery.querySelector('.slider-button--prev');
+  const mainNextButton = mediaGallery.querySelector('.slider-button--next');
+  
+  if (!mainSlider || !thumbnailSlider) return;
+  
+  // Get all slides and thumbnails
+  const slides = mainSlider.querySelectorAll('.product__media-item');
+  const thumbnails = thumbnailSlider.querySelectorAll('.thumbnail-list__item');
+  
+  let currentIndex = 0;
+  const thumbnailHeight = 100;
+  const thumbnailGap = 8;
+  const visibleThumbnails = 5;
+  
+  function scrollThumbnails(index) {
+    if (!thumbnailSlider || thumbnails.length === 0) return;
+    
+    let scrollPosition = 0;
+    
+    if (index >= 2) {
+      const offset = index - 2;
+      scrollPosition = offset * (thumbnailHeight + thumbnailGap);
+      
+      const maxScroll = Math.max(0, (thumbnails.length - visibleThumbnails) * (thumbnailHeight + thumbnailGap));
+      scrollPosition = Math.min(scrollPosition, maxScroll);
+    }
+    
+    thumbnailSlider.style.transform = `translateY(-${scrollPosition}px)`;
+    
+    thumbnails.forEach((thumb, idx) => {
+      const button = thumb.querySelector('button');
+      if (button) {
+        if (idx === index) {
+          button.setAttribute('aria-current', 'true');
+        } else {
+          button.removeAttribute('aria-current');
+        }
+      }
+    });
+  }
+  
+  function updateSlider(newIndex) {
+    if (newIndex < 0 || newIndex >= slides.length) return;
+    
+    currentIndex = newIndex;
+    
+    slides.forEach((slide, idx) => {
+      if (idx === currentIndex) {
+        slide.classList.add('is-active');
+      } else {
+        slide.classList.remove('is-active');
+      }
+    });
+    
+    scrollThumbnails(currentIndex);
+  }
+  
+  if (mainPrevButton) {
+    mainPrevButton.addEventListener('click', function() {
+      const newIndex = currentIndex - 1;
+      if (newIndex >= 0) {
+        updateSlider(newIndex);
+      }
+    });
+  }
+  
+  if (mainNextButton) {
+    mainNextButton.addEventListener('click', function() {
+      const newIndex = currentIndex + 1;
+      if (newIndex < slides.length) {
+        updateSlider(newIndex);
+      }
+    });
+  }
+  
+  thumbnails.forEach((thumbnail, index) => {
+    const button = thumbnail.querySelector('button');
+    if (button) {
+      button.addEventListener('click', function() {
+        updateSlider(index);
+        
+        const targetSlide = slides[index];
+        if (targetSlide) {
+          targetSlide.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'start' });
+        }
+      });
+    }
+  });
+  
+  const thumbPrevButton = document.querySelector('[id*="GalleryThumbnails"] .slider-button--prev');
+  const thumbNextButton = document.querySelector('[id*="GalleryThumbnails"] .slider-button--next');
+  
+  if (thumbPrevButton) {
+    thumbPrevButton.addEventListener('click', function() {
+      const newIndex = Math.max(0, currentIndex - 3);
+      updateSlider(newIndex);
+    });
+  }
+  
+  if (thumbNextButton) {
+    thumbNextButton.addEventListener('click', function() {
+      const newIndex = Math.min(slides.length - 1, currentIndex + 3);
+      updateSlider(newIndex);
+    });
+  }
+  
+  slides.forEach((slide, idx) => {
+    if (slide.classList.contains('is-active')) {
+      currentIndex = idx;
+      scrollThumbnails(idx);
+    }
+  });
+  
+  if (window.VariantSelects) {
+    document.addEventListener('variant:change', function(event) {
+      setTimeout(() => {
+        slides.forEach((slide, idx) => {
+          if (slide.classList.contains('is-active')) {
+            currentIndex = idx;
+            scrollThumbnails(idx);
+          }
+        });
+      }, 100);
+    });
+  }
+  
+});
+</script>
+
+
+
+
+
